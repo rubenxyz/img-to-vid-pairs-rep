@@ -1,0 +1,5 @@
+# 1Password CLI Configuration for FAL API Authentication
+
+replicate:
+  item_name: "API Replicate Bites" # The 1Password item name containing the API key
+  field_name: "Api Key" # The field name within the item that contains the API key
