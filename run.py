@@ -21,5 +21,5 @@ if not venv_python.exists():
 
 # Always run from the repo root so 'src' is importable
 # and USER-FILES paths resolve correctly.
-cmd = [str(venv_python), "-m", "src.main_verbose"] + sys.argv[1:]
+cmd = [str(venv_python), "-m", "src.main"] + sys.argv[1:]
 sys.exit(subprocess.call(cmd, cwd=str(script_dir)))

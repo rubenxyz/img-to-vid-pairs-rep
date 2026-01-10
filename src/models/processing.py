@@ -11,9 +11,7 @@ from ..api.client import ReplicateClient
 class ProcessingContext:
     """Context for matrix processing operations."""
     client: ReplicateClient
-    prompt_dir: Path
-    image_url_dir: Path
-    num_frames_dir: Path
+    input_dir: Path
     profiles_dir: Path
     output_dir: Path
     progress: Optional[Progress] = None

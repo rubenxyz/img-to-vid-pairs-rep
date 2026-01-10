@@ -30,8 +30,21 @@ def load_single_profile(yaml_file: Path) -> Dict[str, Any]:
     duration_config = validator.validate_duration_section(profile_data, yaml_file)
     params = validator.validate_params_section(profile_data, yaml_file)
     
-    # Validate image pair parameters (required for quartet processing)
+    # Validate image pair parameters (required for dual-image video generation)
     start_image_param, end_image_param = validator.validate_image_pair_params(profile_data, yaml_file)
+
+    # Extract optional prompt_suffix with validation
+    prompt_suffix = profile_data.get('prompt_suffix', None)
+    if prompt_suffix is not None:
+        if isinstance(prompt_suffix, str):
+            prompt_suffix = prompt_suffix.strip()
+            if prompt_suffix == "":
+                raise ProfileValidationError(
+                    f"Profile {profile_name}: prompt_suffix cannot be empty string. "
+                    "Use None or omit the field if no suffix needed."
+                )
+        else:
+            prompt_suffix = None
 
     # Build profile dictionary
     profile = {
@@ -42,7 +55,8 @@ def load_single_profile(yaml_file: Path) -> Dict[str, Any]:
         "parameters": params,
         "duration_config": duration_config,
         "start_image_url_param": start_image_param,
-        "end_image_url_param": end_image_param
+        "end_image_url_param": end_image_param,
+        "prompt_suffix": prompt_suffix
     }
     
     logger.info(f"Loaded profile: {profile_name} (endpoint: {model_section['endpoint']})")

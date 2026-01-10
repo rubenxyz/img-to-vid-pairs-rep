@@ -12,7 +12,8 @@ class MarkdownGenerator:
                      image_url: str, num_frames: int, params: Dict[str, Any],
                      video_url: str, video_path: Path, prompt_file: Path,
                      image_url_file: Path, num_frames_file: Path,
-                     adjustment_info: Optional[Dict[str, Any]] = None) -> str:
+                     adjustment_info: Optional[Dict[str, Any]] = None,
+                     original_prompt: Optional[str] = None) -> str:
         """
         Create markdown report content.
         
@@ -29,6 +30,7 @@ class MarkdownGenerator:
             image_url_file: Path to image URL file
             num_frames_file: Path to num frames file
             adjustment_info: Optional duration adjustment information
+            original_prompt: Original prompt before suffix application (if any)
             
         Returns:
             Formatted markdown report string
@@ -54,6 +56,28 @@ class MarkdownGenerator:
 - **FPS**: {profile['duration_config']['fps']}
 - **Duration Type**: {profile['duration_config']['duration_type']}"""
         
+        # Prepare prompt section with suffix info if applicable
+        prompt_section = "### Motion Prompt\n"
+        if original_prompt and original_prompt != prompt:
+            # Suffix was applied
+            prompt_suffix = profile.get('prompt_suffix', '')
+            prompt_section += f"""**Original Prompt:**
+```
+{original_prompt}
+```
+
+**Prompt Suffix (from profile):** `{prompt_suffix}`
+
+**Final Prompt Used:**
+```
+{prompt}
+```"""
+        else:
+            # No suffix applied
+            prompt_section += f"""```
+{prompt}
+```"""
+        
         return f"""# Video Generation Report
 
 ## Generation Details
@@ -64,10 +88,7 @@ class MarkdownGenerator:
 
 ## Input Data
 
-### Motion Prompt
-```
-{prompt}
-```
+{prompt_section}
 
 ### Source Image
 - **URL**: {image_url}

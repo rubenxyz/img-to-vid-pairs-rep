@@ -11,7 +11,8 @@ class JSONGenerator:
     def create_payload(profile: Dict[str, Any], image_url: str, prompt: str,
                       params: Dict[str, Any], video_url: str, video_path: Path,
                       prompt_file: Path, image_url_file: Path, 
-                      num_frames_file: Path, adjustment_info: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                      num_frames_file: Path, adjustment_info: Optional[Dict[str, Any]] = None,
+                      original_prompt: Optional[str] = None) -> Dict[str, Any]:
         """
         Create JSON payload for documentation.
         
@@ -26,20 +27,29 @@ class JSONGenerator:
             image_url_file: Path to image URL file
             num_frames_file: Path to num frames file
             adjustment_info: Optional duration adjustment information
+            original_prompt: Original prompt before suffix application (if any)
             
         Returns:
             Dictionary containing complete generation payload
         """
+        # Build request section with prompt suffix info
+        request_data = {
+            "image_url": image_url,
+            "prompt": prompt,
+            **params
+        }
+        
+        # Add original prompt and suffix info if applicable
+        if original_prompt and original_prompt != prompt:
+            request_data["original_prompt"] = original_prompt
+            request_data["prompt_suffix_applied"] = profile.get('prompt_suffix')
+        
         payload = {
             "timestamp": datetime.now().isoformat(),
             "model": profile['model_id'],
             "profile_name": profile['name'],
             "duration_config": profile.get('duration_config', {}),
-            "request": {
-                "image_url": image_url,
-                "prompt": prompt,
-                **params
-            },
+            "request": request_data,
             "response": {
                 "video_url": video_url,
                 "local_path": str(video_path)

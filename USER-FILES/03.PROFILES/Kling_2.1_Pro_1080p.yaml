@@ -10,10 +10,11 @@ Model:
 # Pricing configuration (Replicate charges per second of compute)
 pricing:
   cost_per_second: 0.09 # USD per second of compute time
-
   #Image URL parameter name mapping
 start_image_url: start_image
 end_image_url: end_image
+
+prompt_suffix: " No digital zoom, pure physical camera movement, ultra-sharp focus, 4K, 60 fps."
 
 #Duration handling
 duration_type: seconds
@@ -27,3 +28,4 @@ params:
   aspect_ratio: "16:9"
   guidance_scale: 0.5
   mode: "pro"
+  negative_prompt: "motion blur, lens breathing, distortion, grain, artifacts, noise, deformation"

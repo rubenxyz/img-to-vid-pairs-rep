@@ -20,3 +20,4 @@ class GenerationContext:
     video_path: Path
     cost: float
     adjustment_info: Optional[Dict[str, Any]] = None
+    original_prompt: Optional[str] = None

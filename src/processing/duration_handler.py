@@ -126,16 +126,34 @@ def get_duration_parameter_name(profile: Dict[str, Any]) -> str:
 def should_include_fps(profile: Dict[str, Any]) -> bool:
     """
     Check if fps should be included in API parameters.
-    
+
     Some models require fps even for frame-based generation.
     This is determined by whether 'fps' exists in the params section.
-    
+
     Args:
         profile: Profile dictionary
-        
+
     Returns:
         True if fps should be included in API call
     """
     # Check if fps is mentioned in the original params
     # If it was there before, keep it
     return 'fps' in profile.get('parameters', {})
+
+
+def convert_to_seconds(duration_value: int, duration_config: Dict[str, Any]) -> int:
+    """
+    Convert duration to seconds based on profile configuration.
+
+    Args:
+        duration_value: Duration value (frames or seconds depending on config)
+        duration_config: Profile duration configuration dict
+
+    Returns:
+        Duration in seconds
+    """
+    if duration_config['duration_type'] == 'frames':
+        fps = duration_config['fps']
+        return int(duration_value / fps)
+    else:
+        return duration_value

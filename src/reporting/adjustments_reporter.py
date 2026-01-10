@@ -57,8 +57,8 @@ def create_adjustments_report(adjustments: List[Dict[str, Any]], output_dir: Pat
             content.append("### Second-Based Adjustments")
             for adj in second_adjustments:
                 content.append("")
-                # Use 'folder' key for quartet pattern (not 'prompt_file')
-                content.append(f"#### {adj.get('folder', adj.get('prompt_file', 'Unknown'))}")
+                # Use 'input_file' key for markdown input
+                content.append(f"#### {adj.get('input_file', 'Unknown')}")
                 content.append(f"- Profile: {adj['profile']}")
                 content.append(f"- Original: {adj['original_frames']} frames ({adj['original_seconds']}s at {adj['fps']} fps)")
                 content.append(f"- Adjusted: {adj['adjusted_seconds']} seconds")

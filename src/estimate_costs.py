@@ -4,103 +4,96 @@ from pathlib import Path
 from datetime import datetime
 from typing import Dict, List, Any, Tuple
 
-from src.processing.input_discovery import discover_input_triplets
+from src.processing.input_discovery import discover_and_parse_markdown_inputs
 from src.processing.profile_loader import load_active_profiles
 from src.processing.cost_calculator import calculate_video_cost
-from src.processing.duration_handler import process_duration
-from src.config.settings import PROMPT_DIR, IMAGE_URL_DIR, NUM_FRAMES_DIR, PROFILES_DIR, OUTPUT_DIR
+from src.processing.duration_handler import process_duration, convert_to_seconds
+from src.config.settings import INPUT_DIR, PROFILES_DIR, OUTPUT_DIR
+from src.config.profile_constants import ProfileKeys
+from src.models.markdown_input import InputMarkdown
+from src.models.cost_report_data import CostReportData
+from src.output.cost_report_formatter import CostReportFormatter
 from loguru import logger
 
 
-def load_estimation_data() -> Tuple[List[Any], List[Tuple[Path, Path, Path]]]:
+def load_estimation_data() -> Tuple[List[Any], List[InputMarkdown]]:
     """
-    Load profiles and discover input triplets.
-    
+    Load profiles and discover markdown inputs.
+
     Returns:
-        Tuple of (profiles, triplets)
-        
+        Tuple of (profiles, markdown_inputs)
+
     Raises:
         Exception: If loading fails
     """
     # Load profiles
     profiles = load_active_profiles(PROFILES_DIR)
-    logger.info(f"Loaded {len(profiles)} profiles")
-    
-    # Discover input triplets
-    triplets = discover_input_triplets(PROMPT_DIR, IMAGE_URL_DIR, NUM_FRAMES_DIR)
-    logger.info(f"Found {len(triplets)} input triplets")
-    
-    return profiles, triplets
+    logger.info(f"Loaded {len(profiles)} profile(s)")
+
+    # Discover markdown inputs
+    markdown_inputs = discover_and_parse_markdown_inputs(INPUT_DIR)
+    logger.info(f"Found {len(markdown_inputs)} markdown input(s)")
+
+    return profiles, markdown_inputs
 
 
-def calculate_all_costs(profiles: List[Dict[str, Any]], triplets: List[Tuple[Path, Path, Path]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, int]]:
+def calculate_all_costs(profiles: List[Dict[str, Any]], markdown_inputs: List[InputMarkdown]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, int]]:
     """
     Calculate costs for all profiles and video durations.
-    
+
     Args:
         profiles: List of profile dictionaries
-        triplets: List of input file triplets
-        
+        markdown_inputs: List of InputMarkdown objects
+
     Returns:
         Tuple of (cost_data, duration_list, profile_totals)
         profile_totals is a dict of {profile_name: total_seconds}
     """
-    # Read frame counts from input files
+    # Extract frame data from markdown inputs
     frame_data = []
-    
-    for prompt_file, _, num_frames_file in triplets:
-        try:
-            num_frames_str = num_frames_file.read_text().strip()
-            num_frames = int(num_frames_str)
-            frame_data.append({
-                'prompt': prompt_file.stem,
-                'frames': num_frames
-            })
-            logger.info(f"{prompt_file.stem}: {num_frames} frames")
-        except Exception as e:
-            logger.error(f"Failed to read frames from {num_frames_file}: {e}")
-            continue
-    
+
+    for md_input in markdown_inputs:
+        frame_data.append({
+            'name': md_input.md_stem,
+            'frames': md_input.num_frames
+        })
+        logger.info(f"{md_input.md_stem}: {md_input.num_frames} frames")
+
     # Calculate costs for each profile
     cost_data = []
     profile_totals = {}  # Track total seconds per profile
-    
+
     for profile in profiles:
         try:
             # Process each video's duration using profile's rules
             profile_total_seconds = 0
             duration_list = []
-            
+
             for item in frame_data:
                 # Convert frames to seconds and apply min/max limits
                 adjusted_duration, was_adjusted, adjustment_info = process_duration(
                     item['frames'], profile
                 )
-                
+
                 # Get the actual duration in seconds
-                if profile['duration_config']['duration_type'] == 'frames':
-                    # Convert frames to seconds
-                    fps = profile['duration_config']['fps']
-                    duration_seconds = int(adjusted_duration / fps)
-                else:  # already in seconds
-                    duration_seconds = adjusted_duration
-                
+                duration_seconds = convert_to_seconds(adjusted_duration, profile[ProfileKeys.DURATION_CONFIG])
+
                 profile_total_seconds += duration_seconds
                 duration_list.append({
-                    'prompt': item['prompt'],
+                    'name': item['name'],
                     'frames': item['frames'],
                     'duration': duration_seconds,
                     'adjusted': was_adjusted
                 })
-            
+
             # Calculate total cost for this profile
             total_cost = calculate_video_cost(profile, profile_total_seconds)
-            cost_per_video = total_cost / len(triplets) if triplets else 0
-            
+            cost_per_video = total_cost / len(markdown_inputs) if markdown_inputs else 0
+
             # Get pricing info
             pricing = profile.get('pricing', {})
             cost_per_second = pricing.get('cost_per_second', 0)
-            
+
             cost_data.append({
                 'profile': profile['name'],
                 'model': profile['model_id'],
@@ -108,115 +101,80 @@ def calculate_all_costs(profiles: List[Dict[str, Any]], triplets: List[Tuple[Pat
                 'total_seconds': profile_total_seconds,
                 'total_cost': total_cost,
                 'cost_per_video': cost_per_video,
-                'num_videos': len(triplets),
+                'num_videos': len(markdown_inputs),
                 'duration_list': duration_list
             })
-            
+
             profile_totals[profile['name']] = profile_total_seconds
-            
+
             logger.info(f"Profile '{profile['name']}': ${total_cost:.4f} for {profile_total_seconds}s total video")
         except Exception as e:
             logger.error(f"Failed to calculate cost for profile {profile['name']}: {e}")
-    
+
     # Use the first profile's duration list for the report (they should be similar)
     display_duration_list = cost_data[0]['duration_list'] if cost_data else []
-    
+
     return cost_data, display_duration_list, profile_totals
 
 
-def generate_cost_report(cost_data: List[Dict[str, Any]], duration_list: List[Dict[str, Any]], 
-                         profile_totals: Dict[str, int], num_triplets: int) -> Path:
+def generate_cost_report(data: CostReportData) -> Path:
     """
     Generate markdown cost estimation report.
-    
+
     Args:
-        cost_data: List of cost calculations per profile
-        duration_list: List of video durations (from first profile)
-        profile_totals: Dict of total seconds per profile
-        num_triplets: Number of input triplets
-        
+        data: CostReportData containing all report data
+
     Returns:
         Path to generated report
     """
-    # Create output directory with timestamp; use active profile as suffix when single profile is active
+    # Create output directory with timestamp
     timestamp = datetime.now().strftime("%y%m%d_%H%M%S")
-    if len(cost_data) == 1:
+    if len(data.cost_data) == 1:
         # Sanitize profile name for filesystem
-        profile_suffix = str(cost_data[0]['profile']).strip().replace('/', '-').replace(' ', '_')
-        dir_name = f"{timestamp}_{profile_suffix}"
+        profile_suffix = str(data.cost_data[0]['profile']).strip().replace('/', '-').replace(' ', '_')
+        dir_name = f"{timestamp}_{profile_suffix}_COST_ESTIMATE"
     else:
-        dir_name = f"{timestamp}_COST"
+        dir_name = f"{timestamp}_COST_ESTIMATE"
+
     output_dir = OUTPUT_DIR / dir_name
     output_dir.mkdir(parents=True, exist_ok=True)
     report_path = output_dir / "cost_estimate.md"
 
-    # Pre-compute summary stats
-    min_cost_per_video = min((c['cost_per_video'] for c in cost_data), default=0)
-    max_cost_per_video = max((c['cost_per_video'] for c in cost_data), default=0)
-    avg_cost_per_video = (
-        sum(c['cost_per_video'] for c in cost_data) / len(cost_data) if cost_data else 0
+    # Format report content
+    report_content = CostReportFormatter.format_report(
+        data.cost_data, data.duration_list, data.num_inputs
     )
-    total_profiles = len(cost_data)
-    
+
+    # Write to file
     with open(report_path, 'w') as f:
-        # Title
-        f.write("# Cost Estimation Report\n\n")
-        f.write(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n")
-        
-        # Put all summary information at the top
-        f.write("## Summary\n\n")
-        f.write(f"- **Total Videos:** {num_triplets}\n")
-        f.write(f"- **Profiles Evaluated:** {total_profiles}\n")
-        f.write(f"- **Avg Cost/Video (across profiles):** ${avg_cost_per_video:.4f}\n")
-        f.write(f"- **Cost/Video Range:** ${min_cost_per_video:.4f} – ${max_cost_per_video:.4f}\n\n")
-        
-        # Cost table near top as part of summary
-        f.write("## Cost by Profile\n\n")
-        f.write("| Profile | Model | Cost/Second | Total Duration | Total Cost | Avg Cost/Video |\n")
-        f.write("|---------|-------|-------------|----------------|------------|----------------|\n")
-        for cost in cost_data:
-            f.write(f"| {cost['profile']} | {cost['model']} | ${cost['cost_per_second']:.4f} | ")
-            f.write(f"{cost['total_seconds']}s | **${cost['total_cost']:.4f}** | ")
-            f.write(f"${cost['cost_per_video']:.4f} |\n")
-        
-        # Detailed section follows after the summaries
-        f.write("\n## Video Duration Distribution (First Profile)\n\n")
-        f.write("| Video | Input Frames | Video Duration |\n")
-        f.write("|-------|--------------|----------------|\n")
-        for item in duration_list:
-            adjusted_marker = " ⚠️" if item.get('adjusted') else ""
-            f.write(f"| {item['prompt']} | {item['frames']} | {item['duration']}s{adjusted_marker} |\n")
-        
-        # Calculate total for first profile
-        total_first = sum(item['duration'] for item in duration_list)
-        f.write(f"| **TOTAL** | - | **{total_first}s** |\n\n")
-        f.write("*⚠️ = Duration adjusted to meet model min/max constraints*\n\n")
-        
-        f.write("## Notes\n\n")
-        f.write("- All pricing is time-based (cost per second of video output)\n")
-        f.write("- This is an estimate based on configured profiles\n")
-        f.write("- Actual costs may vary if generation fails or retries are needed\n")
-    
+        f.write(report_content)
+
     return report_path
 
 
 def estimate_costs() -> None:
     """Calculate and report cost estimates without generating videos."""
     logger.info("Starting cost estimation...")
-    
+
     try:
         # Load data
-        profiles, triplets = load_estimation_data()
-        
+        profiles, markdown_inputs = load_estimation_data()
+
         # Calculate costs
-        cost_data, duration_list, profile_totals = calculate_all_costs(profiles, triplets)
-        
+        cost_data, duration_list, profile_totals = calculate_all_costs(profiles, markdown_inputs)
+
         # Generate report
-        report_path = generate_cost_report(cost_data, duration_list, profile_totals, len(triplets))
-        
+        report_data = CostReportData(
+            cost_data=cost_data,
+            duration_list=duration_list,
+            profile_totals=profile_totals,
+            num_inputs=len(markdown_inputs)
+        )
+        report_path = generate_cost_report(report_data)
+
         logger.info(f"Cost estimation report saved to: {report_path}")
         logger.success(f"✅ Cost estimation complete! Report saved to: {report_path}")
-        
+
     except Exception as e:
         logger.error(f"Cost estimation failed: {e}")
         raise
