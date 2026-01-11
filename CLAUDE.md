@@ -132,19 +132,21 @@ Completely replaced the folder-based quartet input system with a simpler markdow
 └── *.md  # Single markdown file per video
 ```
 
-### Markdown Input Format (Strict 4-line format)
+### Markdown Input Format
 ```markdown
 Motion prompt text here
 120
 https://example.com/start_image.jpg
+
 https://example.com/end_image.jpg
 ```
 
 Line 1: Motion prompt (single line, no line breaks)
 Line 2: num_frames (positive integer)
-Line 3: Start image URL (must begin with http:// or https://)
-Line 4: End image URL (must begin with http:// or https://)
-**No Line 5 allowed** (script fails if extra lines exist)
+Line 3: Start image URL (raw URL or markdown image `![alt](url)`)
+Line 4: End image URL (raw URL or markdown image `![alt](url)`)
+**Blank lines and whitespace-only lines are ignored.**
+Input must contain exactly 4 non-empty lines.
 
 ### Output Structure (Flat Directory)
 ```

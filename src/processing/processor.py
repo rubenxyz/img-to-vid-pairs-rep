@@ -2,7 +2,7 @@
 from pathlib import Path
 from typing import Dict, Any, Optional, Tuple, List
 from loguru import logger
-from rich.progress import Progress
+from alive_progress import alive_bar
 
 from ..api.client import ReplicateClient
 from .input_discovery import discover_and_parse_markdown_inputs
@@ -36,28 +36,26 @@ def _process_all_videos(config: ProcessingConfig) -> Tuple[int, float, List[Dict
     # Create video processor
     processor = VideoProcessor(config.client, config.profile, config.run_dir)
 
-    task_id = None
-    if config.progress:
-        task_id = config.progress.add_task("Generating videos", total=total)
+    # Create alive-progress bar
+    with alive_bar(total, title="Generating videos") as bar:
+        for md_input in config.markdown_inputs:
+            # Process single video
+            video_cost, adjustment_info = processor.process(md_input)
 
-    for md_input in config.markdown_inputs:
-        # Process single video
-        video_cost, adjustment_info = processor.process(md_input)
+            # Track adjustment if any
+            if adjustment_info and adjustment_info.get('reason'):
+                adjustment_record = {
+                    'input_file': md_input.md_filename,
+                    'profile': config.profile['name'],
+                    **adjustment_info
+                }
+                all_adjustments.append(adjustment_record)
 
-        # Track adjustment if any
-        if adjustment_info and adjustment_info.get('reason'):
-            adjustment_record = {
-                'input_file': md_input.md_filename,
-                'profile': config.profile['name'],
-                **adjustment_info
-            }
-            all_adjustments.append(adjustment_record)
+            success_count += 1
+            total_cost += video_cost
 
-        success_count += 1
-        total_cost += video_cost
-
-        if config.progress and task_id is not None:
-            config.progress.advance(task_id)
+            # Advance progress bar
+            bar()
 
     return success_count, total_cost, all_adjustments
 
@@ -98,8 +96,7 @@ def process_matrix(context: ProcessingContext) -> Dict[str, Any]:
         client=context.client,
         markdown_inputs=markdown_inputs,
         profile=profile,
-        run_dir=run_dir,
-        progress=context.progress
+        run_dir=run_dir
     )
     success_count, total_cost, all_adjustments = _process_all_videos(processing_config)
 

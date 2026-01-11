@@ -1,13 +1,13 @@
 """Main entry point for image-to-video generation."""
 import sys
 from loguru import logger
-from rich.progress import Progress
 
 from .api.client import ReplicateClient
 from .config.settings import INPUT_DIR, PROFILES_DIR, OUTPUT_DIR
 from .processing.processor import process_matrix
 from .models.processing import ProcessingContext
 from .output.reporter import create_success_report, create_cost_report
+from .output.cleanup import cleanup_output_directory
 # Lazy import for adjustments_reporter - only loaded when needed
 from .utils.logging import setup_logging
 from .validation.environment import validate_environment, validate_input_directories
@@ -35,18 +35,16 @@ def main() -> int:
         # Process markdown inputs with progress bar
         logger.info("Starting video generation processing")
 
-        with Progress() as progress:
-            # Create processing context
-            context = ProcessingContext(
-                client=client,
-                input_dir=INPUT_DIR,
-                profiles_dir=PROFILES_DIR,
-                output_dir=OUTPUT_DIR,
-                progress=progress
-            )
+        # Create processing context
+        context = ProcessingContext(
+            client=client,
+            input_dir=INPUT_DIR,
+            profiles_dir=PROFILES_DIR,
+            output_dir=OUTPUT_DIR
+        )
 
-            # Process markdown inputs
-            results = process_matrix(context)
+        # Process markdown inputs
+        results = process_matrix(context)
         
         # Generate reports
         output_dir = results['output_dir']
@@ -62,6 +60,9 @@ def main() -> int:
                 total_processed=results['total']
             )
         
+        # Cleanup output directory (zip logs/markdowns and trash originals)
+        cleanup_output_directory(output_dir)
+
         logger.success(f"✅ Completed: {results['success']}/{results['total']} videos")
         logger.info(f"Total cost: ${results['cost']:.2f}")
         logger.info(f"Output directory: {output_dir}")

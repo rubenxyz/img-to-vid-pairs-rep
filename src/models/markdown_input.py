@@ -8,12 +8,13 @@ class InputMarkdown:
     """
     Parsed markdown input file for video generation.
 
-    Markdown format (strict 4-line format):
+    Markdown format (4 non-empty lines):
         Line 1: Motion prompt (text)
         Line 2: num_frames (integer)
-        Line 3: Start image URL (http/https)
-        Line 4: End image URL (http/https)
-        No Line 5 (fail if exists)
+        Line 3: Start image URL (raw URL or markdown image ![alt](url))
+        Line 4: End image URL (raw URL or markdown image ![alt](url))
+        
+    Blank lines and whitespace-only lines are ignored.
     """
     md_file: Path              # Path to markdown file
     md_stem: str               # Filename without .md extension

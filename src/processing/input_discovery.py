@@ -1,4 +1,5 @@
 """Input discovery for markdown-based video generation inputs."""
+import re
 from pathlib import Path
 from typing import List
 from loguru import logger
@@ -30,6 +31,22 @@ def discover_markdown_files(input_dir: Path) -> List[Path]:
     return natsorted(md_files)
 
 
+def extract_url(line: str) -> str:
+    """
+    Extract URL from raw line or markdown image syntax.
+    
+    Handles:
+    - Raw URL: https://example.com/img.png
+    - Markdown image: ![alt](https://example.com/img.png)
+    """
+    # Check for markdown image: ![...](url)
+    # This regex looks for (http...) inside parentheses
+    match = re.search(r'\((http[s]?://[^)]+)\)', line)
+    if match:
+        return match.group(1)
+    return line
+
+
 def validate_image_url(url: str, line_number: int, md_file: Path) -> None:
     """
     Validate that URL is properly formatted.
@@ -51,14 +68,15 @@ def validate_image_url(url: str, line_number: int, md_file: Path) -> None:
 
 def parse_markdown_file(md_file: Path) -> InputMarkdown:
     """
-    Parse markdown file with strict 4-line format validation.
-
-    Expected format:
+    Parse markdown file with validation.
+    
+    Allows blank lines between inputs.
+    Expected content (ignoring blank lines):
         Line 1: Motion prompt (non-empty text)
         Line 2: num_frames (positive integer)
-        Line 3: Start image URL (http/https)
-        Line 4: End image URL (http/https)
-        No Line 5 (file must have exactly 4 lines)
+        Line 3: Start image URL (raw or embedded markdown image)
+        Line 4: End image URL (raw or embedded markdown image)
+        Must have exactly 4 non-empty lines.
 
     Args:
         md_file: Path to markdown file
@@ -71,45 +89,37 @@ def parse_markdown_file(md_file: Path) -> InputMarkdown:
     """
     try:
         content = md_file.read_text().strip()
-        lines = content.split('\n')
+        # Split by newlines and filter out empty lines or whitespace-only lines
+        lines = [line.strip() for line in content.split('\n') if line.strip()]
 
-        # Strict validation: must have exactly 4 lines
-        if len(lines) < 4:
+        # Validation: must have exactly 4 non-empty lines
+        if len(lines) != 4:
             raise InputValidationError(
-                f"{md_file.name} has only {len(lines)} line(s). "
-                f"Expected exactly 4 lines: prompt, num_frames, start_image_url, end_image_url"
-            )
-        elif len(lines) > 4:
-            raise InputValidationError(
-                f"{md_file.name} has {len(lines)} lines. "
-                f"Expected exactly 4 lines. No extra lines allowed."
+                f"{md_file.name} has {len(lines)} non-empty line(s). "
+                f"Expected exactly 4 non-empty lines: prompt, num_frames, start_image_url, end_image_url"
             )
 
         # Parse each line
-        prompt = lines[0].strip()
-        num_frames_str = lines[1].strip()
-        start_image_url = lines[2].strip()
-        end_image_url = lines[3].strip()
+        prompt = lines[0]
+        num_frames_str = lines[1]
+        # Extract URLs (handles markdown image syntax)
+        start_image_url = extract_url(lines[2])
+        end_image_url = extract_url(lines[3])
 
         # Validate prompt (line 1)
+        # Note: prompt is already strip()ed
         if not prompt:
             raise InputValidationError(
                 f"Line 1 (prompt) is empty in {md_file.name}"
             )
 
         # Check if prompt spans multiple lines (contains \n after strip of whole content)
-        if '\n' in lines[0]:
-            raise InputValidationError(
-                f"Line 1 (prompt) contains line breaks in {md_file.name}. "
-                f"Prompt must be a single line."
-            )
+        # Since we split by \n and filtered, each item in `lines` is a single line from the original file.
+        # However, if the user intended a multi-line prompt, it would appear as multiple items in `lines`
+        # and trigger the len(lines) != 4 check. 
+        # So we effectively enforce single-line prompts by the structure check.
 
         # Validate num_frames (line 2)
-        if not num_frames_str:
-            raise InputValidationError(
-                f"Line 2 (num_frames) is empty in {md_file.name}"
-            )
-
         try:
             num_frames = int(num_frames_str)
             if num_frames < 1:
@@ -124,14 +134,14 @@ def parse_markdown_file(md_file: Path) -> InputMarkdown:
         # Validate start image URL (line 3)
         if not start_image_url:
             raise InputValidationError(
-                f"Line 3 (start_image_url) is empty in {md_file.name}"
+                f"Line 3 (start_image_url) is empty/invalid in {md_file.name}"
             )
         validate_image_url(start_image_url, 3, md_file)
 
         # Validate end image URL (line 4)
         if not end_image_url:
             raise InputValidationError(
-                f"Line 4 (end_image_url) is empty in {md_file.name}"
+                f"Line 4 (end_image_url) is empty/invalid in {md_file.name}"
             )
         validate_image_url(end_image_url, 4, md_file)
 
