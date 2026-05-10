@@ -65,6 +65,49 @@ params:
 - Values above `duration_max` are capped at maximum
 - All adjustments are logged and reported
 
+### Custom Path Configuration
+
+Profiles can override default input and output paths:
+
+```yaml
+# Project name displayed in terminal output
+project: "My Project Name"
+
+# Custom paths (absolute paths recommended)
+paths:
+  input: "/path/to/custom/input/directory"   # Defaults to USER-FILES/04.INPUT/
+  output: "/path/to/custom/output/directory" # Defaults to USER-FILES/05.OUTPUT/
+
+# Model configuration
+Model:
+  endpoint: provider/model-name
+  code-nickname: short-name
+
+# Pricing configuration
+pricing:
+  cost_per_second: 0.01
+
+start_image_url: start_image
+end_image_url: end_image
+
+# Duration configuration
+duration_type: seconds
+fps: 24
+duration_min: 5
+duration_max: 10
+duration_param_name: duration
+
+# Generation parameters
+params:
+  aspect_ratio: "16:9"
+```
+
+#### Path Behavior:
+- **Input**: Uses custom directory directly (expects markdown files in that directory)
+- **Output**: Creates timestamped subdirectory inside custom output path (e.g., `/custom/output/260118_120000/`)
+- **Fallback**: If `paths` section is missing or fields are empty, uses USER-FILES/04.INPUT and USER-FILES/05.OUTPUT
+- **Validation**: Non-existent custom paths cause immediate failure (fail-fast principle)
+
 ### Usage
 ```bash
 source venv/bin/activate

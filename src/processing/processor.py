@@ -1,4 +1,5 @@
 """Video generation processor with markdown input handling."""
+
 from pathlib import Path
 from typing import Dict, Any, Optional, Tuple, List
 from loguru import logger
@@ -26,7 +27,9 @@ def _create_run_directory(output_dir: Path) -> Path:
     return run_dir
 
 
-def _process_all_videos(config: ProcessingConfig) -> Tuple[int, float, List[Dict[str, Any]]]:
+def _process_all_videos(
+    config: ProcessingConfig,
+) -> Tuple[int, float, List[Dict[str, Any]]]:
     """Process all video generations for markdown inputs."""
     total = len(config.markdown_inputs)
     success_count = 0
@@ -43,11 +46,11 @@ def _process_all_videos(config: ProcessingConfig) -> Tuple[int, float, List[Dict
             video_cost, adjustment_info = processor.process(md_input)
 
             # Track adjustment if any
-            if adjustment_info and adjustment_info.get('reason'):
+            if adjustment_info and adjustment_info.get("reason"):
                 adjustment_record = {
-                    'input_file': md_input.md_filename,
-                    'profile': config.profile['name'],
-                    **adjustment_info
+                    "input_file": md_input.md_filename,
+                    "profile": config.profile["name"],
+                    **adjustment_info,
                 }
                 all_adjustments.append(adjustment_record)
 
@@ -60,12 +63,15 @@ def _process_all_videos(config: ProcessingConfig) -> Tuple[int, float, List[Dict
     return success_count, total_cost, all_adjustments
 
 
-def process_matrix(context: ProcessingContext) -> Dict[str, Any]:
+def process_matrix(
+    context: ProcessingContext, profile: Optional[Dict[str, Any]] = None
+) -> Dict[str, Any]:
     """
     Process markdown inputs with single active profile.
 
     Args:
         context: ProcessingContext with all required paths and client
+        profile: Optional pre-loaded profile dict. If None, loads from profiles_dir.
 
     Returns:
         Dictionary with processing results
@@ -77,14 +83,15 @@ def process_matrix(context: ProcessingContext) -> Dict[str, Any]:
     markdown_inputs = discover_and_parse_markdown_inputs(context.input_dir)
     logger.info(f"Found {len(markdown_inputs)} markdown input(s)")
 
-    # 2. Load video profile (single profile expected)
-    active_profiles = load_active_profiles(context.profiles_dir)
-    if len(active_profiles) != 1:
-        raise Exception(
-            f"Expected exactly 1 active profile, found {len(active_profiles)}. "
-            f"Please ensure only one .yaml file exists in {context.profiles_dir}"
-        )
-    profile = active_profiles[0]
+    # 2. Load video profile (single profile expected) - skip if already loaded
+    if profile is None:
+        active_profiles = load_active_profiles(context.profiles_dir)
+        if len(active_profiles) != 1:
+            raise Exception(
+                f"Expected exactly 1 active profile, found {len(active_profiles)}. "
+                f"Please ensure only one .yaml file exists in {context.profiles_dir}"
+            )
+        profile = active_profiles[0]
     logger.info(f"Loaded video profile: {profile['name']}")
 
     # 3. Create flat timestamped output directory
@@ -96,7 +103,7 @@ def process_matrix(context: ProcessingContext) -> Dict[str, Any]:
         client=context.client,
         markdown_inputs=markdown_inputs,
         profile=profile,
-        run_dir=run_dir
+        run_dir=run_dir,
     )
     success_count, total_cost, all_adjustments = _process_all_videos(processing_config)
 
@@ -106,7 +113,5 @@ def process_matrix(context: ProcessingContext) -> Dict[str, Any]:
         "failed": total - success_count,
         "cost": total_cost,
         "output_dir": run_dir,
-        "adjustments": all_adjustments
+        "adjustments": all_adjustments,
     }
-
-
