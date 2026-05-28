@@ -7,12 +7,11 @@ from typing import Dict, Any, Optional
 @dataclass
 class GenerationContext:
     """Context for video generation with all required data."""
-    prompt_file: Path
-    image_url_file: Path
-    num_frames_file: Path
+    source_file: Path
     output_dir: Path
     prompt: str
-    image_url: str
+    start_image_url: str
+    end_image_url: str
     num_frames: int
     profile: Dict[str, Any]
     params: Dict[str, Any]

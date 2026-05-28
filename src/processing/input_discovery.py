@@ -66,10 +66,112 @@ def validate_image_url(url: str, line_number: int, md_file: Path) -> None:
         )
 
 
+def _parse_content(md_file: Path) -> List[str]:
+    """
+    Read and split markdown file content into non-empty lines.
+
+    Args:
+        md_file: Path to markdown file
+
+    Returns:
+        List of stripped, non-empty lines
+
+    Raises:
+        InputValidationError: If line count is not exactly 4
+    """
+    content = md_file.read_text().strip()
+    lines = [line.strip() for line in content.split('\n') if line.strip()]
+
+    if len(lines) != 4:
+        raise InputValidationError(
+            f"{md_file.name} has {len(lines)} non-empty line(s). "
+            f"Expected exactly 4 non-empty lines: prompt, num_frames, start_image_url, end_image_url"
+        )
+    return lines
+
+
+def _validate_prompt(prompt: str, md_file: Path) -> None:
+    """
+    Validate prompt line is non-empty.
+
+    Args:
+        prompt: Prompt text (already stripped)
+        md_file: Path to markdown file for error messages
+
+    Raises:
+        InputValidationError: If prompt is empty
+    """
+    if not prompt:
+        raise InputValidationError(f"Line 1 (prompt) is empty in {md_file.name}")
+
+
+def _validate_num_frames(num_frames_str: str, md_file: Path) -> int:
+    """
+    Validate and parse num_frames line.
+
+    Args:
+        num_frames_str: String representation of frame count
+        md_file: Path to markdown file for error messages
+
+    Returns:
+        Validated positive integer
+
+    Raises:
+        InputValidationError: If not a valid positive integer
+    """
+    try:
+        num_frames = int(num_frames_str)
+        if num_frames < 1:
+            raise InputValidationError(
+                f"num_frames must be at least 1, got {num_frames} in {md_file.name}"
+            )
+        return num_frames
+    except ValueError:
+        raise InputValidationError(
+            f"Line 2 (num_frames) must be an integer, got '{num_frames_str}' in {md_file.name}"
+        )
+
+
+def _validate_image_urls(start_url: str, end_url: str, md_file: Path) -> None:
+    """
+    Validate both image URLs are present and properly formatted.
+
+    Args:
+        start_url: Start image URL
+        end_url: End image URL
+        md_file: Path to markdown file for error messages
+
+    Raises:
+        InputValidationError: If URLs are invalid
+    """
+    if not start_url:
+        raise InputValidationError(f"Line 3 (start_image_url) is empty/invalid in {md_file.name}")
+    validate_image_url(start_url, 3, md_file)
+
+    if not end_url:
+        raise InputValidationError(f"Line 4 (end_image_url) is empty/invalid in {md_file.name}")
+    validate_image_url(end_url, 4, md_file)
+
+
+def _create_output_name(md_file: Path) -> str:
+    """
+    Create timestamped output base name from markdown filename.
+
+    Args:
+        md_file: Path to markdown file
+
+    Returns:
+        Output base name with current timestamp
+    """
+    md_stem = md_file.stem
+    output_base_name = create_output_filename(md_stem, extension="")
+    return output_base_name.rstrip('.')
+
+
 def parse_markdown_file(md_file: Path) -> InputMarkdown:
     """
     Parse markdown file with validation.
-    
+
     Allows blank lines between inputs.
     Expected content (ignoring blank lines):
         Line 1: Motion prompt (non-empty text)
@@ -88,67 +190,18 @@ def parse_markdown_file(md_file: Path) -> InputMarkdown:
         InputValidationError: If file format is invalid
     """
     try:
-        content = md_file.read_text().strip()
-        # Split by newlines and filter out empty lines or whitespace-only lines
-        lines = [line.strip() for line in content.split('\n') if line.strip()]
+        lines = _parse_content(md_file)
 
-        # Validation: must have exactly 4 non-empty lines
-        if len(lines) != 4:
-            raise InputValidationError(
-                f"{md_file.name} has {len(lines)} non-empty line(s). "
-                f"Expected exactly 4 non-empty lines: prompt, num_frames, start_image_url, end_image_url"
-            )
-
-        # Parse each line
         prompt = lines[0]
         num_frames_str = lines[1]
-        # Extract URLs (handles markdown image syntax)
         start_image_url = extract_url(lines[2])
         end_image_url = extract_url(lines[3])
 
-        # Validate prompt (line 1)
-        # Note: prompt is already strip()ed
-        if not prompt:
-            raise InputValidationError(
-                f"Line 1 (prompt) is empty in {md_file.name}"
-            )
+        _validate_prompt(prompt, md_file)
+        num_frames = _validate_num_frames(num_frames_str, md_file)
+        _validate_image_urls(start_image_url, end_image_url, md_file)
 
-        # Check if prompt spans multiple lines (contains \n after strip of whole content)
-        # Since we split by \n and filtered, each item in `lines` is a single line from the original file.
-        # However, if the user intended a multi-line prompt, it would appear as multiple items in `lines`
-        # and trigger the len(lines) != 4 check. 
-        # So we effectively enforce single-line prompts by the structure check.
-
-        # Validate num_frames (line 2)
-        try:
-            num_frames = int(num_frames_str)
-            if num_frames < 1:
-                raise InputValidationError(
-                    f"num_frames must be at least 1, got {num_frames} in {md_file.name}"
-                )
-        except ValueError:
-            raise InputValidationError(
-                f"Line 2 (num_frames) must be an integer, got '{num_frames_str}' in {md_file.name}"
-            )
-
-        # Validate start image URL (line 3)
-        if not start_image_url:
-            raise InputValidationError(
-                f"Line 3 (start_image_url) is empty/invalid in {md_file.name}"
-            )
-        validate_image_url(start_image_url, 3, md_file)
-
-        # Validate end image URL (line 4)
-        if not end_image_url:
-            raise InputValidationError(
-                f"Line 4 (end_image_url) is empty/invalid in {md_file.name}"
-            )
-        validate_image_url(end_image_url, 4, md_file)
-
-        # Create output filename with timestamp
-        md_stem = md_file.stem  # Filename without .md extension
-        output_base_name = create_output_filename(md_stem, extension="")  # No extension yet
-        output_base_name = output_base_name.rstrip('.')  # Remove trailing dot if any
+        output_base_name = _create_output_name(md_file)
 
         logger.debug(
             f"Parsed {md_file.name}: prompt='{prompt[:40]}...', "
@@ -157,7 +210,7 @@ def parse_markdown_file(md_file: Path) -> InputMarkdown:
 
         return InputMarkdown(
             md_file=md_file,
-            md_stem=md_stem,
+            md_stem=md_file.stem,
             prompt=prompt,
             num_frames=num_frames,
             start_image_url=start_image_url,

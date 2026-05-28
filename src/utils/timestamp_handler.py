@@ -87,23 +87,3 @@ def create_run_directory_name() -> str:
     """
     timestamp = generate_current_timestamp()
     return f"{timestamp}_IMG-TO-VIDEO-PAIRS"
-
-
-def validate_timestamp_format(timestamp_str: str) -> bool:
-    """
-    Validate that timestamp string matches YYMMDD_HHMMSS format.
-
-    Args:
-        timestamp_str: Timestamp string to validate
-
-    Returns:
-        True if valid format, False otherwise
-    """
-    if len(timestamp_str) != 13:  # YYMMDD_HHMMSS = 13 chars
-        return False
-
-    try:
-        datetime.strptime(timestamp_str, TIMESTAMP_FORMAT)
-        return True
-    except ValueError:
-        return False

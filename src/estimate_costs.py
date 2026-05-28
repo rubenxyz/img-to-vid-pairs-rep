@@ -37,6 +37,76 @@ def load_estimation_data() -> Tuple[List[Any], List[InputMarkdown]]:
     return profiles, markdown_inputs
 
 
+def _extract_frame_data(markdown_inputs: List[InputMarkdown]) -> List[Dict[str, Any]]:
+    """
+    Extract frame data from markdown inputs.
+
+    Args:
+        markdown_inputs: List of InputMarkdown objects
+
+    Returns:
+        List of dicts with 'name' and 'frames' keys
+    """
+    frame_data = []
+    for md_input in markdown_inputs:
+        frame_data.append({
+            'name': md_input.md_stem,
+            'frames': md_input.num_frames
+        })
+        logger.info(f"{md_input.md_stem}: {md_input.num_frames} frames")
+    return frame_data
+
+
+def _calculate_profile_costs(
+    profile: Dict[str, Any],
+    frame_data: List[Dict[str, Any]],
+    num_videos: int,
+) -> Dict[str, Any]:
+    """
+    Calculate costs for a single profile.
+
+    Args:
+        profile: Profile dictionary
+        frame_data: List of frame data dicts
+        num_videos: Number of videos for cost-per-video calculation
+
+    Returns:
+        Dict with profile cost data
+    """
+    profile_total_seconds = 0
+    duration_list = []
+
+    for item in frame_data:
+        adjusted_duration, was_adjusted, _ = process_duration(item['frames'], profile)
+        duration_seconds = convert_to_seconds(adjusted_duration, profile[ProfileKeys.DURATION_CONFIG])
+
+        profile_total_seconds += duration_seconds
+        duration_list.append({
+            'name': item['name'],
+            'frames': item['frames'],
+            'duration': duration_seconds,
+            'adjusted': was_adjusted
+        })
+
+    total_cost = calculate_video_cost(profile, profile_total_seconds)
+    cost_per_video = total_cost / num_videos if num_videos else 0
+    pricing = profile.get('pricing', {})
+    cost_per_second = pricing.get('cost_per_second', 0)
+
+    logger.info(f"Profile '{profile['name']}': ${total_cost:.4f} for {profile_total_seconds}s total video")
+
+    return {
+        'profile': profile['name'],
+        'model': profile['model_id'],
+        'cost_per_second': cost_per_second,
+        'total_seconds': profile_total_seconds,
+        'total_cost': total_cost,
+        'cost_per_video': cost_per_video,
+        'num_videos': num_videos,
+        'duration_list': duration_list
+    }
+
+
 def calculate_all_costs(profiles: List[Dict[str, Any]], markdown_inputs: List[InputMarkdown]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, int]]:
     """
     Calculate costs for all profiles and video durations.
@@ -49,71 +119,21 @@ def calculate_all_costs(profiles: List[Dict[str, Any]], markdown_inputs: List[In
         Tuple of (cost_data, duration_list, profile_totals)
         profile_totals is a dict of {profile_name: total_seconds}
     """
-    # Extract frame data from markdown inputs
-    frame_data = []
+    frame_data = _extract_frame_data(markdown_inputs)
+    num_videos = len(markdown_inputs)
 
-    for md_input in markdown_inputs:
-        frame_data.append({
-            'name': md_input.md_stem,
-            'frames': md_input.num_frames
-        })
-        logger.info(f"{md_input.md_stem}: {md_input.num_frames} frames")
-
-    # Calculate costs for each profile
     cost_data = []
-    profile_totals = {}  # Track total seconds per profile
+    profile_totals = {}
 
     for profile in profiles:
         try:
-            # Process each video's duration using profile's rules
-            profile_total_seconds = 0
-            duration_list = []
-
-            for item in frame_data:
-                # Convert frames to seconds and apply min/max limits
-                adjusted_duration, was_adjusted, adjustment_info = process_duration(
-                    item['frames'], profile
-                )
-
-                # Get the actual duration in seconds
-                duration_seconds = convert_to_seconds(adjusted_duration, profile[ProfileKeys.DURATION_CONFIG])
-
-                profile_total_seconds += duration_seconds
-                duration_list.append({
-                    'name': item['name'],
-                    'frames': item['frames'],
-                    'duration': duration_seconds,
-                    'adjusted': was_adjusted
-                })
-
-            # Calculate total cost for this profile
-            total_cost = calculate_video_cost(profile, profile_total_seconds)
-            cost_per_video = total_cost / len(markdown_inputs) if markdown_inputs else 0
-
-            # Get pricing info
-            pricing = profile.get('pricing', {})
-            cost_per_second = pricing.get('cost_per_second', 0)
-
-            cost_data.append({
-                'profile': profile['name'],
-                'model': profile['model_id'],
-                'cost_per_second': cost_per_second,
-                'total_seconds': profile_total_seconds,
-                'total_cost': total_cost,
-                'cost_per_video': cost_per_video,
-                'num_videos': len(markdown_inputs),
-                'duration_list': duration_list
-            })
-
-            profile_totals[profile['name']] = profile_total_seconds
-
-            logger.info(f"Profile '{profile['name']}': ${total_cost:.4f} for {profile_total_seconds}s total video")
+            profile_cost = _calculate_profile_costs(profile, frame_data, num_videos)
+            cost_data.append(profile_cost)
+            profile_totals[profile['name']] = profile_cost['total_seconds']
         except Exception as e:
             logger.error(f"Failed to calculate cost for profile {profile['name']}: {e}")
 
-    # Use the first profile's duration list for the report (they should be similar)
     display_duration_list = cost_data[0]['duration_list'] if cost_data else []
-
     return cost_data, display_duration_list, profile_totals
 
 
@@ -173,7 +193,7 @@ def estimate_costs() -> None:
         report_path = generate_cost_report(report_data)
 
         logger.info(f"Cost estimation report saved to: {report_path}")
-        logger.success(f"✅ Cost estimation complete! Report saved to: {report_path}")
+        logger.info(f"Cost estimation complete! Report saved to: {report_path}")
 
     except Exception as e:
         logger.error(f"Cost estimation failed: {e}")

@@ -9,7 +9,7 @@ from .markdown_input import InputMarkdown
 
 @dataclass
 class ProcessingConfig:
-    """Configuration for processing multiple videos."""
+    """Configuration for a video processing run."""
     client: ReplicateClient
     markdown_inputs: List[InputMarkdown]
     profile: Dict[str, Any]

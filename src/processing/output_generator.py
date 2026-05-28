@@ -28,10 +28,9 @@ def save_generation_files(context: GenerationContext, md_input: InputMarkdown) -
         # 1. Save the JSON payload
         json_generator = JSONGenerator()
         payload = json_generator.create_payload(
-            context.profile, context.image_url, context.prompt, context.params,
-            context.video_url, context.video_path, context.prompt_file,
-            context.image_url_file, context.num_frames_file, context.adjustment_info,
-            context.original_prompt
+            context.profile, context.start_image_url, context.prompt, context.params,
+            context.video_url, context.video_path, context.source_file,
+            context.adjustment_info, context.original_prompt
         )
 
         json_path = context.output_dir / f"{base_name}_payload.json"
@@ -42,10 +41,10 @@ def save_generation_files(context: GenerationContext, md_input: InputMarkdown) -
         # 2. Create human-readable markdown report
         markdown_generator = MarkdownGenerator()
         markdown_content = markdown_generator.create_report(
-            context.profile, context.cost, context.prompt, context.image_url, context.num_frames,
-            context.params, context.video_url, context.video_path, context.prompt_file,
-            context.image_url_file, context.num_frames_file, context.adjustment_info,
-            context.original_prompt
+            context.profile, context.cost, context.prompt, context.start_image_url,
+            context.end_image_url, context.num_frames, context.params,
+            context.video_url, context.video_path, context.source_file,
+            context.adjustment_info, context.original_prompt
         )
 
         markdown_path = context.output_dir / f"{base_name}_report.md"
@@ -55,8 +54,9 @@ def save_generation_files(context: GenerationContext, md_input: InputMarkdown) -
         # 3. Save verbose log for this specific generation
         log_generator = LogGenerator()
         log_content = log_generator.create_log(
-            context.output_dir, context.prompt_file, context.image_url_file, context.num_frames_file,
-            context.prompt, context.image_url, context.num_frames, context.profile, context.params,
+            context.output_dir, context.source_file,
+            context.prompt, context.start_image_url, context.end_image_url,
+            context.num_frames, context.profile, context.params,
             context.video_url, context.video_path
         )
 
@@ -69,7 +69,7 @@ def save_generation_files(context: GenerationContext, md_input: InputMarkdown) -
         shutil.copy2(md_input.md_file, source_md_path)
         logger.debug(f"Copied source markdown: {source_md_path.name}")
 
-        logger.info(f"📝 Saved all documentation files with base name: {base_name}")
+        logger.info(f"Saved all documentation files with base name: {base_name}")
 
     except Exception as e:
         logger.warning(f"Failed to save some documentation files: {e}")

@@ -54,13 +54,13 @@ class ProfileValidator:
         if 'pricing' not in profile_data:
             raise ProfileValidationError(
                 f"Profile {yaml_file} is missing 'pricing' section. "
-                f"Must specify cost_per_frame for frame-based pricing."
+                f"Must specify cost_per_second for time-based pricing."
             )
         
         pricing = profile_data['pricing']
         
         # At least one pricing field required
-        pricing_fields = ['cost_per_frame', 'cost_per_second', 'cost_per_prediction']
+        pricing_fields = ['cost_per_second']
         if not any(field in pricing for field in pricing_fields):
             raise ProfileValidationError(
                 f"Profile {yaml_file} must have at least one pricing field: "

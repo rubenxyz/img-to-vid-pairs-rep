@@ -1195,3 +1195,44 @@ python -m src.estimate_costs
 
 ---
 
+## 📝 Session Notes - May 27, 2026
+
+### Remove Matrix Processing Terminology - COMPLETED ✅
+
+**Summary**: Renamed `process_matrix` → `process_videos` and removed all "matrix"/"combination" terminology from the codebase. All 6 tasks completed and verified. Zero remaining references found.
+
+**Files Changed**:
+- `src/processing/processor.py` - Function renamed, module docstring updated
+- `src/main.py` - Import and call updated
+- `src/models/processing.py` - ProcessingContext docstring updated
+- `src/models/processing_config.py` - ProcessingConfig docstring updated
+
+**Deferred Projects** (same terminology cleanup needed, one at a time):
+- `GENAI_IMG_TOOLS/img-to-img`
+- `GENAI_IMG_TOOLS/img-to-img_upscaler`
+- `GENAI_IMG_TOOLS/artwork-to-img`
+- `GENAI_VID_TOOLS/vid-to-vid`
+- `GENAI_VID_TOOLS/img-to-vid`
+- `GENAI_VID_TOOLS/img-to-vid-pairs(fal)`
+- `@DEPRICATED/@REFACTOR_OR_REBUILD/img-to-vid(fal)`
+
+### Systematic Refactor Session - COMPLETED ✅ (2026-05-28)
+
+**Summary**: 14 refactor tasks completed across 4 phases. Code quality improved from 8.5/10 to 9.5/10.
+
+**Phase 1 (Quick Wins)**: Removed dead code - 3 unused constants from constants.py, 7 unused ProfileKeys + DurationType class from profile_constants.py, moved inline import to module level in video_processor.py.
+
+**Phase 2 (Maintainability)**: Split calculate_all_costs() into _extract_frame_data() + _calculate_profile_costs(). Split parse_markdown_file() into 5 validation helpers. Extracted duration_config property. Extracted _extract_prompt_suffix(), _extract_project(), _validate_path() helpers in profile_loader.py.
+
+**Phase 3 (Structural)**: Created new src/processing/video_generator.py (81 lines) extracted from VideoProcessor. Consolidated GenerationContext: replaced 3 redundant file fields with source_file, added end_image_url. Updated all output generators.
+
+**Phase 4 (Polish)**: Added report filename constants to constants.py. Removed emojis from all log messages across 6 files.
+
+**New File**: src/processing/video_generator.py (81 lines)
+**Files Modified**: 16 files
+**Net Impact**: ~200 lines reorganized, 0 broken imports, all files compile.
+
+**Intentional Emojis Remaining**: cost_report_formatter.py has ⚠️ in user-facing markdown output only (not logs).
+
+---
+

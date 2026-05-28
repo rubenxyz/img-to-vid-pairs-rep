@@ -6,44 +6,39 @@ from typing import Dict, Any, Optional
 
 class JSONGenerator:
     """Generator for JSON payloads and documentation."""
-    
+
     @staticmethod
-    def create_payload(profile: Dict[str, Any], image_url: str, prompt: str,
-                      params: Dict[str, Any], video_url: str, video_path: Path,
-                      prompt_file: Path, image_url_file: Path, 
-                      num_frames_file: Path, adjustment_info: Optional[Dict[str, Any]] = None,
-                      original_prompt: Optional[str] = None) -> Dict[str, Any]:
+    def create_payload(profile: Dict[str, Any], start_image_url: str, prompt: str,
+                       params: Dict[str, Any], video_url: str, video_path: Path,
+                       source_file: Path, adjustment_info: Optional[Dict[str, Any]] = None,
+                       original_prompt: Optional[str] = None) -> Dict[str, Any]:
         """
         Create JSON payload for documentation.
-        
+
         Args:
             profile: Profile configuration dictionary
-            image_url: Source image URL
+            start_image_url: Start image URL
             prompt: Motion prompt text
             params: Generation parameters
             video_url: Generated video URL
             video_path: Local video file path
-            prompt_file: Path to prompt file
-            image_url_file: Path to image URL file
-            num_frames_file: Path to num frames file
+            source_file: Path to source markdown file
             adjustment_info: Optional duration adjustment information
             original_prompt: Original prompt before suffix application (if any)
-            
+
         Returns:
             Dictionary containing complete generation payload
         """
-        # Build request section with prompt suffix info
         request_data = {
-            "image_url": image_url,
+            "start_image_url": start_image_url,
             "prompt": prompt,
             **params
         }
-        
-        # Add original prompt and suffix info if applicable
+
         if original_prompt and original_prompt != prompt:
             request_data["original_prompt"] = original_prompt
             request_data["prompt_suffix_applied"] = profile.get('prompt_suffix')
-        
+
         payload = {
             "timestamp": datetime.now().isoformat(),
             "model": profile['model_id'],
@@ -55,14 +50,11 @@ class JSONGenerator:
                 "local_path": str(video_path)
             },
             "source_files": {
-                "prompt_file": str(prompt_file),
-                "image_url_file": str(image_url_file),
-                "num_frames_file": str(num_frames_file)
+                "source_file": str(source_file),
             }
         }
-        
-        # Add adjustment info if present
+
         if adjustment_info and adjustment_info.get('reason'):
             payload['duration_adjustment'] = adjustment_info
-        
+
         return payload

@@ -1,4 +1,4 @@
-"""Video generation processor with markdown input handling."""
+"""Video generation processor. Processes markdown input files against a single video profile."""
 
 from pathlib import Path
 from typing import Dict, Any, Optional, Tuple, List
@@ -63,11 +63,11 @@ def _process_all_videos(
     return success_count, total_cost, all_adjustments
 
 
-def process_matrix(
+def process_videos(
     context: ProcessingContext, profile: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
-    Process markdown inputs with single active profile.
+    Process markdown input files with one video profile.
 
     Args:
         context: ProcessingContext with all required paths and client

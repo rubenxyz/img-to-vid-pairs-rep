@@ -22,6 +22,8 @@ def process_duration(frame_count: int, profile: Dict[str, Any]) -> Tuple[Any, bo
     duration_min = duration_config['duration_min']
     duration_max = duration_config['duration_max']
     
+    # Duration type values: 'frames' or 'seconds' (string literals used directly,
+    # no enum class needed since values come from YAML profile config)
     if duration_type == 'frames':
         return _process_frame_duration(frame_count, duration_min, duration_max)
     elif duration_type == 'seconds':

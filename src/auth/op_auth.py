@@ -37,7 +37,7 @@ def ensure_op_auth() -> None:
         logger.debug("1Password session is active.")
         return
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-        logger.info("🔐 1Password session expired or not found. Signing in...")
+        logger.info("1Password session expired or not found. Signing in...")
         try:
             # The 'op signin' command prompts on stderr and prints the session
             # key to stdout. We need to let the user see the prompt and type
@@ -65,9 +65,9 @@ def ensure_op_auth() -> None:
                         value = value.strip('"')  # Remove quotes
                         os.environ[key] = value
                         logger.debug(f"Set 1Password session variable: {key}")
-            logger.info("✅ 1Password sign-in successful.")
+            logger.info("1Password sign-in successful.")
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
-            logger.error("❌ Failed to authenticate with 1Password.")
+            logger.error("Failed to authenticate with 1Password.")
             if isinstance(e, subprocess.CalledProcessError) and e.stderr:
                 logger.error(f"1Password CLI error:\n{e.stderr}")
             raise AuthError("Failed to authenticate with 1Password") from e
@@ -184,7 +184,7 @@ def get_replicate_api_token_from_op(config_name: Optional[str] = None) -> Option
                 continue
 
             if api_token:
-                logger.info("✅ Successfully retrieved Replicate API token from 1Password")
+                logger.info("Successfully retrieved Replicate API token from 1Password")
                 return api_token
             else:
                 logger.warning(f"Empty API token returned using {path.name}; trying next if available")

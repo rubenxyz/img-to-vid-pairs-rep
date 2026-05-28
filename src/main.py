@@ -6,7 +6,7 @@ from loguru import logger
 
 from .api.client import ReplicateClient
 from .config.settings import INPUT_DIR, PROFILES_DIR, OUTPUT_DIR
-from .processing.processor import process_matrix
+from .processing.processor import process_videos
 from .processing.profile_loader import load_active_profiles
 from .models.processing import ProcessingContext
 from .output.reporter import create_success_report, create_cost_report
@@ -75,7 +75,7 @@ def main() -> int:
         )
 
         # Process markdown inputs (pass profile to avoid reloading)
-        results = process_matrix(context, profile)
+        results = process_videos(context, profile)
 
         # Generate reports
         output_dir = results["output_dir"]
@@ -95,7 +95,7 @@ def main() -> int:
         # Cleanup output directory (zip logs/markdowns and trash originals)
         cleanup_output_directory(output_dir)
 
-        logger.success(f"✅ Completed: {results['success']}/{results['total']} videos")
+        logger.success(f"Completed: {results['success']}/{results['total']} videos")
         logger.info(f"Total cost: ${results['cost']:.2f}")
         logger.info(f"Output directory: {output_dir}")
 

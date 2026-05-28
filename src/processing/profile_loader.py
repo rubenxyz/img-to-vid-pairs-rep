@@ -19,6 +19,44 @@ def find_yaml_files(profiles_dir: Path) -> List[Path]:
     return yaml_files
 
 
+def _validate_path(path_str: str, path_type: str, profile_name: str) -> Optional[Path]:
+    """
+    Validate a single path configuration.
+
+    Args:
+        path_str: Path string from config
+        path_type: 'input' or 'output' for validation rules
+        profile_name: Profile name for error messages
+
+    Returns:
+        Validated Path object, or None if invalid
+    """
+    path = Path(path_str)
+
+    if path_type == "input":
+        if not path.exists():
+            logger.error(f"Profile '{profile_name}': Custom input path does not exist: {path}")
+            logger.error("Please create the directory or remove the path from configuration")
+            sys.exit(1)
+        if not path.is_dir():
+            logger.error(f"Profile '{profile_name}': Custom input path is not a directory: {path}")
+            sys.exit(1)
+        logger.info(f"Using custom input path: {path}")
+        return path
+
+    # Output path: validate parent directory
+    parent_dir = path.parent
+    if not parent_dir.exists():
+        logger.error(f"Profile '{profile_name}': Custom output path parent directory does not exist: {parent_dir}")
+        logger.error("Please create the parent directory or remove the path from configuration")
+        sys.exit(1)
+    if not parent_dir.is_dir():
+        logger.error(f"Profile '{profile_name}': Custom output path parent is not a directory: {parent_dir}")
+        sys.exit(1)
+    logger.info(f"Using custom output path: {path}")
+    return path
+
+
 def validate_custom_paths(
     paths_config: Optional[Dict[str, Any]], profile_name: str
 ) -> Optional[PathConfig]:
@@ -40,72 +78,29 @@ def validate_custom_paths(
 
     path_config = PathConfig()
 
-    # Validate input path
     input_path_str = paths_config.get("input")
     if input_path_str:
-        input_path = Path(input_path_str)
-        if not input_path.exists():
-            logger.error(
-                f"Profile '{profile_name}': Custom input path does not exist: {input_path}"
-            )
-            logger.error(
-                f"Please create the directory or remove the path from configuration"
-            )
-            sys.exit(1)
-        if not input_path.is_dir():
-            logger.error(
-                f"Profile '{profile_name}': Custom input path is not a directory: {input_path}"
-            )
-            sys.exit(1)
-        path_config.input = input_path
-        logger.info(f"Using custom input path: {input_path}")
+        path_config.input = _validate_path(input_path_str, "input", profile_name)
 
-    # Validate output path
     output_path_str = paths_config.get("output")
     if output_path_str:
-        output_path = Path(output_path_str)
-        # For output path, we validate the parent directory exists and is writable
-        parent_dir = output_path.parent
-        if not parent_dir.exists():
-            logger.error(
-                f"Profile '{profile_name}': Custom output path parent directory does not exist: {parent_dir}"
-            )
-            logger.error(
-                f"Please create the parent directory or remove the path from configuration"
-            )
-            sys.exit(1)
-        if not parent_dir.is_dir():
-            logger.error(
-                f"Profile '{profile_name}': Custom output path parent is not a directory: {parent_dir}"
-            )
-            sys.exit(1)
-        path_config.output = output_path
-        logger.info(f"Using custom output path: {output_path}")
+        path_config.output = _validate_path(output_path_str, "output", profile_name)
 
     return path_config
 
 
-def load_single_profile(yaml_file: Path) -> Dict[str, Any]:
-    """Load and validate a single profile from YAML file."""
-    with open(yaml_file, "r") as f:
-        profile_data = yaml.safe_load(f) or {}
+def _extract_prompt_suffix(profile_data: Dict[str, Any], profile_name: str) -> Optional[str]:
+    """
+    Extract and validate prompt_suffix from profile data.
 
-    profile_name = yaml_file.stem
-    validator = ProfileValidator()
+    Args:
+        profile_data: Raw profile data from YAML
+        profile_name: Profile name for error messages
 
-    # Validate all sections
-    model_section = validator.validate_model_section(profile_data, yaml_file)
-    pricing = validator.validate_pricing_section(profile_data, yaml_file)
-    duration_config = validator.validate_duration_section(profile_data, yaml_file)
-    params = validator.validate_params_section(profile_data, yaml_file)
-
-    # Validate image pair parameters (required for dual-image video generation)
-    start_image_param, end_image_param = validator.validate_image_pair_params(
-        profile_data, yaml_file
-    )
-
-    # Extract optional prompt_suffix with validation
-    prompt_suffix = profile_data.get("prompt_suffix", None)
+    Returns:
+        Validated prompt suffix or None
+    """
+    prompt_suffix = profile_data.get("prompt_suffix")
     if prompt_suffix is not None:
         if isinstance(prompt_suffix, str):
             prompt_suffix = prompt_suffix.strip()
@@ -116,17 +111,46 @@ def load_single_profile(yaml_file: Path) -> Dict[str, Any]:
                 )
         else:
             prompt_suffix = None
+    return prompt_suffix
 
-    # Extract optional project name
-    project = profile_data.get("project", None)
+
+def _extract_project(profile_data: Dict[str, Any]) -> Optional[str]:
+    """
+    Extract project name from profile data.
+
+    Args:
+        profile_data: Raw profile data from YAML
+
+    Returns:
+        Project name string or None
+    """
+    project = profile_data.get("project")
     if project is not None and not isinstance(project, str):
-        project = None
+        return None
+    return project
 
-    # Extract and validate custom paths
-    paths_config = profile_data.get("paths")
-    path_config = validate_custom_paths(paths_config, profile_name)
 
-    # Build profile dictionary
+def load_single_profile(yaml_file: Path) -> Dict[str, Any]:
+    """Load and validate a single profile from YAML file."""
+    with open(yaml_file, "r") as f:
+        profile_data = yaml.safe_load(f) or {}
+
+    profile_name = yaml_file.stem
+    validator = ProfileValidator()
+
+    model_section = validator.validate_model_section(profile_data, yaml_file)
+    pricing = validator.validate_pricing_section(profile_data, yaml_file)
+    duration_config = validator.validate_duration_section(profile_data, yaml_file)
+    params = validator.validate_params_section(profile_data, yaml_file)
+
+    start_image_param, end_image_param = validator.validate_image_pair_params(
+        profile_data, yaml_file
+    )
+
+    prompt_suffix = _extract_prompt_suffix(profile_data, profile_name)
+    project = _extract_project(profile_data)
+    path_config = validate_custom_paths(profile_data.get("paths"), profile_name)
+
     profile = {
         "name": profile_name,
         "model_id": model_section["endpoint"],
@@ -141,9 +165,7 @@ def load_single_profile(yaml_file: Path) -> Dict[str, Any]:
         "prompt_suffix": prompt_suffix,
     }
 
-    logger.info(
-        f"Loaded profile: {profile_name} (endpoint: {model_section['endpoint']})"
-    )
+    logger.info(f"Loaded profile: {profile_name} (endpoint: {model_section['endpoint']})")
     return profile
 
 

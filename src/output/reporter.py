@@ -4,11 +4,13 @@ from typing import Dict, Any
 from datetime import datetime
 from loguru import logger
 
+from ..config.constants import REPORT_SUCCESS, REPORT_FAILURE, REPORT_COST
+
 
 def create_success_report(results: Dict[str, Any], output_dir: Path) -> None:
     """
     Create SUCCESS.md or FAILURE.md based on actual results.
-    
+
     Args:
         results: Processing results dictionary
         output_dir: Directory to save report
@@ -16,9 +18,8 @@ def create_success_report(results: Dict[str, Any], output_dir: Path) -> None:
     total = results['total']
     success = results['success']
     failed = total - success
-    
+
     if success == total:
-        # Complete success
         report = f"""# Video Generation Report - SUCCESS
 
 ## Summary
@@ -37,17 +38,15 @@ def create_success_report(results: Dict[str, Any], output_dir: Path) -> None:
 - Total cost: ${results['cost']:.2f}
 
 ## Status
-✅ All videos generated successfully!
+All videos generated successfully!
 """
-        report_path = output_dir / "SUCCESS.md"
+        report_path = output_dir / REPORT_SUCCESS
         report_path.write_text(report)
         logger.info(f"Success report saved: {report_path}")
-        
+
     else:
-        # Partial or complete failure
-        status_emoji = "⚠️" if success > 0 else "❌"
-        status_msg = f"{status_emoji} {failed}/{total} videos failed"
-        
+        status_msg = f"{failed}/{total} videos failed"
+
         report = f"""# Video Generation Report - FAILURE
 
 ## Summary
@@ -74,7 +73,7 @@ def create_success_report(results: Dict[str, Any], output_dir: Path) -> None:
 3. Confirm API access and quotas
 4. Re-run after fixing issues
 """
-        report_path = output_dir / "FAILURE.md"
+        report_path = output_dir / REPORT_FAILURE
         report_path.write_text(report)
         logger.error(f"Failure report saved: {report_path}")
 
@@ -82,7 +81,7 @@ def create_success_report(results: Dict[str, Any], output_dir: Path) -> None:
 def create_cost_report(results: Dict[str, Any], output_dir: Path) -> None:
     """
     Create cost_report.md with detailed cost breakdown.
-    
+
     Args:
         results: Processing results dictionary
         output_dir: Directory to save report
@@ -105,7 +104,7 @@ def create_cost_report(results: Dict[str, Any], output_dir: Path) -> None:
 - Failed attempts are not charged
 - Costs are in USD
 """
-    
-    report_path = output_dir / "cost_report.md"
+
+    report_path = output_dir / REPORT_COST
     report_path.write_text(report)
     logger.info(f"Cost report saved: {report_path}")

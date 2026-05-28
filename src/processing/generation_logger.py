@@ -39,6 +39,6 @@ def log_generation_complete(video_path: Path, video_cost: float) -> None:
         video_path: Path to the generated video file
         video_cost: Cost of the video generation in USD
     """
-    logger.info(f"💰 Video cost: ${video_cost:.2f}")
-    logger.success(f"✅ Video saved: {video_path}")
+    logger.info(f"Video cost: ${video_cost:.2f}")
+    logger.success(f"Video saved: {video_path}")
     logger.info(f"═══════════════════════════════════════════════════════")
